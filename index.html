@@ -151,6 +151,64 @@ textarea,input{font:inherit;border:1px solid var(--stroke);width:100%;padding:10
  #bench .tile{height:44px}#bench .jersey{width:21px}
 }
 @media(max-height:510px){.trayHead{height:36px}.bar{min-height:48px}#bench .tile{height:45px}#bench .jersey{width:20px}}
+@media(min-width:801px){
+ .back .row{flex-grow:1}
+ .row{height:clamp(60px,calc((100dvh - 370px)/4.5),105px)}
+ .pair{height:clamp(62px,9dvh,96px);min-height:0}
+}
+@media(max-width:800px){
+ #rink{container-type:size}
+ .sheet{min-height:0}
+ .tile{scroll-margin-block:4px}
+ .trayHead #hint{max-width:60%;font-size:clamp(.7rem,3.05vw,.84rem)}
+ @container (max-height:570px){
+  .sheet{padding-bottom:6px}
+  .groupHead{flex-basis:25px}
+  .keep .groupHead{flex-basis:31px}
+  .row+.row{margin-top:4px}
+  .front .row{min-height:46px}
+  .front .jersey{width:26px}
+  .front .tile{gap:0}
+  .back .row{min-height:41px}
+  .pair{min-height:44px}
+ }
+ @container (max-height:528px){
+  .extra .groupHead{display:none}
+  .extra .pair{margin-top:4px}
+  .row+.row{margin-top:3px}
+  .groupHead{flex-basis:23px}
+  .keep .groupHead{flex-basis:29px}
+  .front .row{min-height:43px;flex-grow:1.13}
+  .front .jersey{width:24px}
+  .pair{min-height:41px}
+  .back .row{min-height:38px}
+  .back .jersey,.pair .jersey{width:26px}
+ }
+ @container (max-height:474px){
+  .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:23px repeat(4,minmax(39px,1fr)) 23px repeat(3,minmax(37px,1fr)) 26px minmax(49px,1.3fr);column-gap:5px;padding-bottom:3px}
+  .front>*,.back>*{grid-column:1/-1}
+  .row,.back .row,.front .row{min-height:0}
+  .front .tile{flex-direction:row;gap:4px}
+  .front .jersey{width:22px}
+  .front .name b,.pair .name b{font-size:clamp(.75rem,3.25vw,.87rem)}
+  .front .cap{display:none}
+  .extra .groupHead{display:flex}
+  .keep .groupHead,.extra .groupHead{grid-row:10}
+  .keep .groupHead{grid-column:1}
+  .extra .groupHead{grid-column:2}
+  .pair,.extra .pair{grid-row:11;padding:0;gap:4px;margin:0}
+  .keep .pair{grid-column:1}.extra .pair{grid-column:2}
+  .pair .tile{padding:0 1px;justify-content:center;text-align:center;gap:0}
+  .pair .jersey{display:none}
+  .pair .name small{font-size:.67rem}
+  .swapGoal{font-size:0;gap:0;width:38px;justify-content:center}
+ }
+}
+@media(max-width:360px){@container (max-height:474px){.front .jersey{display:none}.front .name b{font-size:.8rem}}}
+@media(max-width:800px) and (max-height:620px){
+ .trayHead #hint{font-size:.68rem}
+ .trayHead{height:34px}
+}
 </style></head>
 <body>
 <header><div class="frame bar">
@@ -266,7 +324,7 @@ const tile=i=>document.querySelector('[data-i="'+i+'"]');
 const rink=$('#rink'),bench=$('#bench'),ghost=$('#floater'),hint=$('#hint'),modal=$('#modal');
 function render(){
  picked=null;
- $('#sheet').innerHTML=section('Útoky','front',rows(0,4,3))+section('Obrana','back',rows(12,3,2))+section('Brankáři','keep',pair(20,'Jednička','Dvojka'),'<button id="switchGoalies" class="swapGoal">'+icon('swap')+' Prohodit</button>')+section('Další hráči','extra',pair(18,'13. útočník','7. obránce'));
+ $('#sheet').innerHTML=section('Útoky','front',rows(0,4,3))+section('Obrana','back',rows(12,3,2))+section('Brankáři','keep',pair(20,'Jednička','Dvojka'),'<button id="switchGoalies" aria-label="Prohodit brankáře" class="swapGoal">'+icon('swap')+' Prohodit</button>')+section('Další hráči','extra',pair(18,'13. útočník','7. obránce'));
  bench.innerHTML=original.slice(22).map(i=>card(i)).join('');
  $('#switchGoalies').onclick=()=>exchange(20,21);
  $('#undo').disabled=!historyBack.length;choose(null);save()
@@ -282,7 +340,7 @@ function choose(i){
   el.setAttribute('aria-pressed',String(own))
  });
  hint.classList.toggle('live',i!==null);
- hint.textContent=i===null?'Táhni hráče nebo klepni na dva':player(i)[1]+' · '+(kind(i)==='B'?'vyber brankáře':kind(i)==='O'?'vyber obránce':'vyber útočníka')
+ hint.textContent=i===null?'Přetáhni nebo vyber dva':player(i)[1]+' · '+(kind(i)==='B'?'vyber brankáře':kind(i)==='O'?'vyber obránce':'vyber útočníka')
 }
 function exchange(a,b){
  if(!swap(a,b))return;
@@ -316,6 +374,7 @@ function paint(){
  if(!drag?.moved)return;
  const {x,y}=drag;
  const bounds=rink.getBoundingClientRect();
+ if(bench.hidden&&y>bounds.bottom&&kind(drag.from)!=='B')toggleBench(true);
  const delta=y<bounds.top+28?-Math.min(14,(bounds.top+28-y)*.34):y>bounds.bottom-28&&y<bounds.bottom+18?Math.min(14,(y-bounds.bottom+28)*.34):0;
  if(delta)rink.scrollTop+=delta;
  const left=Math.max(3,Math.min(innerWidth-147,x-72)),top=y>96?y-82:y+29;
@@ -342,7 +401,7 @@ function move(e){
  const d=drag;d.x=e.clientX;d.y=e.clientY;
  if(d.moved||Math.hypot(d.x-d.sx,d.y-d.sy)<7)return;
  d.moved=true;
- if(bench.hidden&&kind(d.from)!=='B')toggleBench(true);
+ 
  choose(d.from);document.body.classList.add('moving');
  const [,last,n,pos]=player(d.from);
  ghost.innerHTML=jersey(n,pos==='O',pos==='B')+'<b>'+last+'</b>';
