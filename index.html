@@ -66,7 +66,7 @@ h2:before{content:"";height:14px;width:3px;border-radius:2px;background:#d33659}
 .trayToggle[aria-expanded=false] svg{transform:rotate(180deg)}
 #hint{font-size:.87rem;font-weight:500;line-height:1.25;color:#b7bac8;text-align:right;min-width:0}
 #hint.live{color:#ffb5c6;font-weight:650}
-#bench{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding-bottom:16px}
+#bench{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;padding-bottom:16px}
 #bench .tile{padding:9px 2px 11px;flex-direction:column;gap:5px;text-align:center;justify-content:center;border-color:#40424e;background:linear-gradient(120deg,#2c2e38,#23252e)}
 #bench .name small{display:none}
 #bench .name b{font-size:clamp(.85rem,1.16vw,1.05rem)}
@@ -209,6 +209,30 @@ textarea,input{font:inherit;border:1px solid var(--stroke);width:100%;padding:10
  .trayHead #hint{font-size:.68rem}
  .trayHead{height:34px}
 }
+@media(min-width:1121px){
+ #bench{gap:6px}
+ #bench .name b{font-size:clamp(.8rem,1.14vw,.96rem)}
+}
+@media(min-width:801px) and (max-width:1120px){
+ #bench{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding-bottom:9px}
+ #bench .tile{height:48px;flex-direction:row;gap:4px;padding:0 3px}
+ #bench .jersey{width:26px}
+ #bench .pos{display:none}
+}
+@media(max-width:800px){
+ #bench{gap:4px;padding-bottom:6px}
+ #bench .tile{height:clamp(43px,5.55dvh,56px);gap:1px}
+ #bench .jersey{width:clamp(21px,2.85dvh,29px)}
+ #bench .name b{font-size:clamp(.75rem,3.32vw,.95rem);letter-spacing:-.03em}
+}
+@media(max-width:800px) and (max-height:620px){
+ #bench .tile{height:clamp(32px,5.8dvh,36px);padding:0 1px}
+ #bench .tile .jersey,#bench .pos{display:none}
+ #bench .tile:has(.pos.f){border-bottom-color:#b54965}
+ #bench .tile:has(.pos:not(.f)){border-bottom-color:#a2afc0}
+ #bench{gap:3px;padding-bottom:4px}
+ .trayHead{height:31px}
+}
 </style></head>
 <body>
 <header><div class="frame bar">
@@ -229,7 +253,8 @@ const players=[
 ['Kristian','Vesalainen',91,'Ú'],['Vojtěch','Hradec',29,'Ú'],['Mārtiņš','Dzierkals',16,'Ú'],
 ['Niko','Seppälä',80,'O'],['Jakub','Krejčík',36,'O'],['Mark','Pysyk',10,'O'],['Dominik','Mašín',97,'O'],['Ronald','Knot',7,'O'],['Jiří','Suhrada',79,'O'],
 ['Martin','Procházka',25,'Ú'],['Arkadij','Bjakov',33,'O'],['Jakub','Kovář',43,'B'],['Josef','Kořenář',32,'B'],
-['Jan','Rutta',44,'O'],['Matyáš','Michálek',6,'O'],['Matyáš','Kantner',0,'Ú'],['Mikkel','Aagaard',0,'Ú'],['Joachim','Blichfeld',0,'Ú'],['Adam','Musil',0,'Ú'],['Brendan','Lemieux',0,'Ú'],['Oliver','Okuliar',0,'Ú']
+['Jan','Rutta',44,'O'],['Matyáš','Michálek',6,'O'],['Matyáš','Kantner',0,'Ú'],['Mikkel','Aagaard',0,'Ú'],['Joachim','Blichfeld',0,'Ú'],['Adam','Musil',0,'Ú'],['Brendan','Lemieux',0,'Ú'],['Oliver','Okuliar',0,'Ú'],
+['Lukáš','Jašek',0,'Ú'],['Filip','Zadina',0,'Ú'],['Ondřej','Pavel',0,'Ú'],['Oskari','Laaksonen',0,'O']
 ];
 const original=players.map((_,i)=>i);
 const types={Ú:'útočník',O:'obránce',B:'brankář'};
@@ -237,25 +262,26 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const valid=a=>Array.isArray(a)&&a.length===players.length&&new Set(a).size===players.length&&a.every((id,i)=>original.includes(id)&&(i>=22||players[id][3]===players[i][3]));
 const seed=JSON.parse($('#preset').textContent);
 const web=/^https?:$/.test(location.protocol);
-function readLink(hash){
- const found=/^#s=([0-9a-t]{30})$/.exec(hash);
- if(!found)return null;
- const roster=Array.from(found[1],v=>parseInt(v,30));
+function expandRoster(a){
+ if(!Array.isArray(a)||![28,29,30,players.length].includes(a.length))return null;
+ const roster=a.concat(original.slice(a.length));
  return valid(roster)?roster:null
+}
+function readLink(hash){
+ const found=/^#s=([0-9a-t]{30}|[0-9a-x]{34})$/.exec(hash);
+ return found?expandRoster(Array.from(found[1],v=>parseInt(v,36))):null
 }
 const shared=readLink(location.hash);
 const scope=shared?'link.'+location.hash:(seed?.uid||'base');
 const storeKey='sparta.coach.2027.'+scope;
-const baseline=shared||(valid(seed?.team)?seed.team:original);
+const baseline=shared||expandRoster(seed?.team)||original;
 function restore(){
  try{
-  const fresh=JSON.parse(localStorage.getItem(storeKey));
-  if(valid(fresh))return fresh;
+  const fresh=expandRoster(JSON.parse(localStorage.getItem(storeKey)));
+  if(fresh)return fresh;
   const old=JSON.parse(localStorage.getItem('hcsparta.lineup.20261228.'+scope));
-  const active=old?.teams?.[old.tab];
-  if(Array.isArray(active)&&active.length>=28){
-   const next=active.concat(original.slice(active.length));if(valid(next))return next;
-  }
+  const active=expandRoster(old?.teams?.[old.tab]);
+  if(active)return active;
  }catch{}
  return baseline.slice()
 }
@@ -479,11 +505,11 @@ function exportPNG(){
  section('ÚTOKY',0,12,3,176);section('OBRANNÉ DVOJICE',12,6,2,514);
  line('13. ÚTOČNÍK',40,770,16,'#d4d4db');line('7. OBRÁNCE',248,770,16,'#d4d4db');line('BRANKÁŘI',456,770,16,'#d4d4db');
  for(let i=0;i<4;i++)slot(18+i,40+i*208,785,196);
- section('STŘÍDAČKA',22,players.length-22,3,893);
+ section('STŘÍDAČKA',22,players.length-22,4,893);
  $('#modal').close();canvas.toBlob(b=>{if(b)download(b,'Sparta-sestava-2027.png');else notice('Obrázek se nepodařilo uložit.')},'image/png');
 }
 function shareLink(){
- return location.href.split('#')[0].split('?')[0]+'#s='+team.map(i=>i.toString(30)).join('');
+ return location.href.split('#')[0].split('?')[0]+'#s='+team.map(i=>i.toString(36)).join('');
 }
 async function sendTeam(){
  if(!web)return;
